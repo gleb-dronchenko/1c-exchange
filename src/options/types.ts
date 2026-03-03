@@ -1,6 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Buffer } from 'node:buffer';
-import type { CommerceMLOrder } from '../commerceml/types.js';
+import type {
+  CommerceMLOrder,
+  CommercialInfoCatalog,
+  CommercialInfoOffers,
+} from '../commerceml/types.js';
 
 export interface ExchangeRequest extends IncomingMessage {
   url?: string;
@@ -29,4 +33,12 @@ export interface ExchangeOptions {
   onSaleFile: (filename: string, content: Buffer) => Promise<void>;
   cookieAuth?: (req: ExchangeRequest) => Promise<boolean>;
   onSuccess?: (type: 'sale') => Promise<void>;
+  /** Called after a catalog file is received and parsed (catalog and/or offers). */
+  onCatalogParsed?: (
+    filename: string,
+    catalog: CommercialInfoCatalog | null,
+    offers: CommercialInfoOffers | null
+  ) => Promise<void>;
+  /** Called after a sale file (e.g. orders.xml) is received and parsed. */
+  onSaleFileParsed?: (filename: string, orders: CommerceMLOrder[]) => Promise<void>;
 }

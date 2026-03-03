@@ -141,4 +141,77 @@ describe('handleSale', () => {
     expect(onSaleFileCalls[0][1].toString()).toBe('<orders/>');
     expect(res.getBody()).toBe('success');
   });
+
+  it('file: sends failure on parse error and does not call onSaleFile or onSaleFileParsed', async () => {
+    const invalidXml = '<root><unclosed';
+    const req = {
+      url: '/?type=sale&mode=file&filename=orders.xml',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from(invalidXml, 'utf-8');
+      },
+    } as any;
+    const res = mockRes();
+    let onSaleFileCalls = 0;
+    let onSaleFileParsedCalls = 0;
+    await handleSale(req, res, {
+      ...baseOptions,
+      onSaleFile: async () => {
+        onSaleFileCalls++;
+      },
+      onSaleFileParsed: async () => {
+        onSaleFileParsedCalls++;
+      },
+    });
+    expect(res.getBody()).toMatch(/^failure\n/);
+    expect(onSaleFileCalls).toBe(0);
+    expect(onSaleFileParsedCalls).toBe(0);
+  });
+
+  it('file: calls onSaleFileParsed then onSaleFile with valid CommerceML orders', async () => {
+    const validOrdersXml = `<?xml version="1.0"?>
+<КоммерческаяИнформация xmlns="urn:1C.ru:commerceml_2" ВерсияСхемы="2.08">
+  <Документ Ид="order-1">
+    <Номер>100</Номер>
+    <Дата>2024-01-15</Дата>
+    <ХозОперация>Заказ товара</ХозОперация>
+    <Роль>Продавец</Роль>
+    <Валюта>RUB</Валюта>
+    <Курс>1</Курс>
+    <Сумма>1500</Сумма>
+    <Контрагенты><Контрагент><Ид>c1</Ид><Наименование>Buyer</Наименование><Роль>Покупатель</Роль></Контрагент></Контрагенты>
+    <Товары><Товар><Ид>p1</Ид><Наименование>Product 1</Наименование><Количество>2</Количество><ЦенаЗаЕдиницу>500</ЦенаЗаЕдиницу><Сумма>1000</Сумма></Товар></Товары>
+  </Документ>
+</КоммерческаяИнформация>`;
+    const req = {
+      url: '/?type=sale&mode=file&filename=orders.xml',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from(validOrdersXml, 'utf-8');
+      },
+    } as any;
+    const res = mockRes();
+    const callOrder: string[] = [];
+    const onSaleFileParsed = async (filename: string, orders: unknown[]) => {
+      callOrder.push('onSaleFileParsed');
+      expect(filename).toBe('orders.xml');
+      expect(Array.isArray(orders)).toBe(true);
+      if (orders.length > 0) {
+        const first = orders[0] as Record<string, unknown>;
+        expect(first.Номер).toBe('100');
+      }
+    };
+    const onSaleFile = async (filename: string, content: Buffer) => {
+      callOrder.push('onSaleFile');
+      expect(filename).toBe('orders.xml');
+      expect(content.toString()).toContain('КоммерческаяИнформация');
+    };
+    await handleSale(req, res, {
+      ...baseOptions,
+      onSaleFileParsed,
+      onSaleFile,
+    });
+    expect(callOrder).toEqual(['onSaleFileParsed', 'onSaleFile']);
+    expect(res.getBody()).toBe('success');
+  });
 });

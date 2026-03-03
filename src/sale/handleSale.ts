@@ -10,6 +10,7 @@ import {
 } from '../protocol/index.js';
 import { readRequestBody, toErrorMessage } from '../request/index.js';
 import { ordersPayloadToXml } from './ordersPayloadToXml.js';
+import { parseOrders } from '../commerceml/parser/index.js';
 
 /**
  * Handle sale exchange steps: checkauth, init, query, success, file.
@@ -67,7 +68,17 @@ export async function handleSale(
         return;
       }
       const body = await readRequestBody(req);
+      let orders;
       try {
+        orders = parseOrders(body);
+      } catch (err) {
+        sendFailure(res, toErrorMessage(err));
+        return;
+      }
+      try {
+        if (options.onSaleFileParsed) {
+          await options.onSaleFileParsed(filename, orders);
+        }
         await options.onSaleFile(filename, body);
         sendSuccess(res);
       } catch (err) {

@@ -13,6 +13,10 @@ export const defaultParser = new XMLParser({
       'ЗначениеРеквизита',
       'СтавкаНалога',
       'ЕдиницаИзмерения',
+      'Документ',
+      'Контрагент',
+      'АдресноеПоле',
+      'Контакт',
     ];
     return arrays.includes(name);
   },

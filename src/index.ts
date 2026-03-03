@@ -13,6 +13,8 @@ export type {
   OrderItem,
   OrderContragent,
   OrderAddress,
+  CommercialInfoCatalog,
+  CommercialInfoOffers,
 } from './commerceml/types.js';
-export { parseCatalog, parseOffers } from './commerceml/parser/index.js';
+export { parseCatalog, parseOffers, parseOrders } from './commerceml/parser/index.js';
 export { buildOrdersXml, escapeXml } from './commerceml/orders/index.js';

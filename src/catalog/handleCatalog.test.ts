@@ -94,7 +94,9 @@ describe('handleCatalog', () => {
     const req = {
       url: '/?type=catalog&mode=file&filename=x.xml',
       headers: { cookie: 'c=v' },
-      [Symbol.asyncIterator]: async function* () {},
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('<xml/>');
+      },
     } as any;
     const res = mockRes();
     await handleCatalog(req, res, {
@@ -104,6 +106,74 @@ describe('handleCatalog', () => {
       },
     });
     expect(res.getBody()).toBe('failure\nsave failed');
+  });
+
+  it('file: sends failure on parse error and does not call onCatalogFile or onCatalogParsed', async () => {
+    const invalidXml = '<root><unclosed';
+    const req = {
+      url: '/?type=catalog&mode=file&filename=import.xml',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from(invalidXml, 'utf-8');
+      },
+    } as any;
+    const res = mockRes();
+    let onCatalogFileCalls = 0;
+    let onCatalogParsedCalls = 0;
+    await handleCatalog(req, res, {
+      ...baseOptions,
+      onCatalogFile: async () => {
+        onCatalogFileCalls++;
+      },
+      onCatalogParsed: async () => {
+        onCatalogParsedCalls++;
+      },
+    });
+    expect(res.getBody()).toMatch(/^failure\n/);
+    expect(onCatalogFileCalls).toBe(0);
+    expect(onCatalogParsedCalls).toBe(0);
+  });
+
+  it('file: calls onCatalogParsed then onCatalogFile with valid CommerceML', async () => {
+    const validCommerceMl = `<?xml version="1.0"?>
+<КоммерческаяИнформация xmlns="urn:1C.ru:commerceml_2" ВерсияСхемы="2.08" ДатаФормирования="2024-01-01">
+  <Каталог Ид="cat-1">
+    <Товары>
+      <Товар><Ид>p1</Ид><Наименование>Product 1</Наименование></Товар>
+    </Товары>
+  </Каталог>
+</КоммерческаяИнформация>`;
+    const req = {
+      url: '/?type=catalog&mode=file&filename=import.xml',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from(validCommerceMl, 'utf-8');
+      },
+    } as any;
+    const res = mockRes();
+    const callOrder: string[] = [];
+    const onCatalogParsed = async (
+      filename: string,
+      catalog: unknown,
+      offers: unknown
+    ) => {
+      callOrder.push('onCatalogParsed');
+      expect(filename).toBe('import.xml');
+      expect(catalog).not.toBeNull();
+      expect(typeof offers).toBe('object');
+    };
+    const onCatalogFile = async (filename: string, content: Buffer) => {
+      callOrder.push('onCatalogFile');
+      expect(filename).toBe('import.xml');
+      expect(content.toString()).toContain('КоммерческаяИнформация');
+    };
+    await handleCatalog(req, res, {
+      ...baseOptions,
+      onCatalogParsed,
+      onCatalogFile,
+    });
+    expect(callOrder).toEqual(['onCatalogParsed', 'onCatalogFile']);
+    expect(res.getBody()).toBe('success');
   });
 
   it('import: sends failure when filename missing', async () => {

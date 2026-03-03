@@ -10,6 +10,7 @@ import {
 } from '../protocol/index.js';
 import { readRequestBody, toErrorMessage } from '../request/index.js';
 import { getImportProgressMessage } from '../options/index.js';
+import { parseCatalog, parseOffers } from '../commerceml/parser/index.js';
 
 /**
  * Handle catalog exchange steps: checkauth, init, file, import.
@@ -49,7 +50,19 @@ export async function handleCatalog(
         return;
       }
       const body = await readRequestBody(req);
+      let catalog;
+      let offers;
       try {
+        catalog = parseCatalog(body);
+        offers = parseOffers(body);
+      } catch (err) {
+        sendFailure(res, toErrorMessage(err));
+        return;
+      }
+      try {
+        if (options.onCatalogParsed) {
+          await options.onCatalogParsed(filename, catalog, offers);
+        }
         await options.onCatalogFile(filename, body);
         sendSuccess(res);
       } catch (err) {
