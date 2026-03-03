@@ -1,93 +1,144 @@
-# 1C Exchange
+# 1c-exchange
 
+Node.js library for data exchange with **1C:Enterprise** via **CommerceML 2** and the [site exchange protocol](https://v8.1c.ru/tekhnologii/obmen-dannymi-i-integratsiya/standarty-i-formaty/protokol-obmena-s-saytom/).
 
+The library implements the **site** side: receiving catalog and offers from 1C, providing orders, and receiving status updates. 1C is always the initiator of requests.
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.com/zigmar/1c-exchange.git
-git branch -M main
-git push -uf origin main
-```
-
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/zigmar/1c-exchange/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- [CommerceML standards](https://v8.1c.ru/tekhnologii/obmen-dannymi-i-integratsiya/standarty-i-formaty/standarty-commerceml/)
+- [Site exchange protocol](https://v8.1c.ru/tekhnologii/obmen-dannymi-i-integratsiya/standarty-i-formaty/protokol-obmena-s-saytom/)
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+
+```bash
+npm install 1c-exchange
+```
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Mount the exchange handler on your HTTP server (Express, Fastify, or Node `http`) and implement the callbacks for your database and business logic.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### Express example
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+The endpoint path can be anything. The 1C documentation often uses `/1c_exchange.php` (from PHP/Bitrix solutions). In Node.js a neutral path like `/api/1c/exchange` is common. Configure the same URL in the 1C exchange settings.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Important: request body must be received as a raw buffer (not JSON) for 1C file uploads. Use `express.raw()` for the exchange route with `type: '*/*'`.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```javascript
+import express from 'express';
+import { createExchangeHandler } from '1c-exchange';
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+const app = express();
+
+// Required: raw body for 1C file uploads
+app.use('/api/1c/exchange', express.raw({ type: '*/*' }));
+
+app.all('/api/1c/exchange', createExchangeHandler({
+  auth: async (req) => {
+    const auth = req.headers.authorization;
+    if (auth?.startsWith('Basic ')) {
+      const [user, pass] = Buffer.from(auth.slice(6), 'base64').toString().split(':');
+      if (user === '1c' && pass === 'your-secret')
+        return { cookieName: '1c_exchange', cookieValue: 'sess_' + Date.now() };
+    }
+    return null;
+  },
+
+  cookieAuth: async (req) => {
+    const cookie = req.headers.cookie ?? '';
+    return cookie.includes('1c_exchange=sess_');
+  },
+
+  file_limit: 5 * 1024 * 1024,
+  zip: true,
+
+  onCatalogFile: async (filename, content) => {
+    // Save or parse import.xml / offers.xml
+    console.log('Catalog file:', filename, content.length);
+  },
+
+  onImport: async (filename) => {
+    // Process import (return progress for step-by-step processing)
+    console.log('Import:', filename);
+  },
+
+  getOrders: async () => {
+    // Return orders for 1C: XML string or array of order objects
+    return [];
+  },
+
+  onSaleFile: async (filename, content) => {
+    // Receive file from 1C (e.g. order status updates)
+    console.log('Sale file:', filename, content.length);
+  },
+}));
+
+app.listen(3000);
+```
+
+### Order data format
+
+When `getOrders` returns an array of objects, use CommerceML types (property names follow CommerceML 2):
+
+```javascript
+import { createExchangeHandler, buildOrdersXml } from '1c-exchange';
+
+// Minimal order for getOrders():
+const order = {
+  Ид: 'order-1',
+  Номер: '100',
+  Дата: '2024-01-15',
+  ХозОперация: 'Заказ товара',
+  Роль: 'Продавец',
+  Валюта: 'RUB',
+  Курс: 1,
+  Сумма: 1500,
+  Контрагенты: {
+    Контрагент: [{
+      Ид: 'cust-1',
+      Наименование: 'Buyer',
+      Роль: 'Покупатель',
+    }],
+  },
+  Товары: {
+    Товар: [{
+      Ид: 'prod-1',
+      Наименование: 'Product 1',
+      Количество: 2,
+      ЦенаЗаЕдиницу: 500,
+      Сумма: 1000,
+    }],
+  },
+};
+
+// getOrders can return either a ready XML string or an array of such objects
+getOrders: async () => [order],
+```
+
+### Parsing catalog and offers
+
+To parse files received from 1C, use the built-in parsers:
+
+```javascript
+import { parseCatalog, parseOffers } from '1c-exchange';
+
+// In onCatalogFile after receiving content:
+const catalog = parseCatalog(content);  // import.xml
+const offers = parseOffers(content);    // offers.xml
+```
+
+## API
+
+- **createExchangeHandler(options)** — returns a handler `(req, res) => Promise<void>` for the exchange route.
+- **ExchangeOptions** — configuration type: `auth`, `file_limit`, `zip`, `onCatalogFile`, `onImport`, `getOrders`, `onSaleFile`, and optionally `cookieAuth`, `onSuccess`.
+- **parseCatalog(xml)**, **parseOffers(xml)** — parse catalog/offers XML into typed structures.
+- **buildOrdersXml(orders[, options])** — build orders XML from an array of objects (used internally when `getOrders()` returns an array).
+- Types: **CommerceMLOrder**, **OrderItem**, **OrderContragent**, **OrderAddress**, etc. are exported from the package.
+
+## Requirements
+
+- Node.js >= 18
+- ESM (`"type": "module"`)
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+MIT
