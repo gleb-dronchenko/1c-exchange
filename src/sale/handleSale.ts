@@ -11,6 +11,16 @@ import {
 import { readRequestBody, toErrorMessage } from '../request/index.js';
 import { ordersPayloadToXml } from './ordersPayloadToXml.js';
 import { parseOrders } from '../commerceml/parser/index.js';
+import {
+  getAttachmentExtensions,
+  isAttachmentByFilename,
+  getMimeFromRequest,
+} from '../attachments/index.js';
+import {
+  isZipBuffer,
+  unpackZipToEntries,
+  isXmlEntryPath,
+} from '../zip/index.js';
 
 /**
  * Handle sale exchange steps: checkauth, init, query, success, file.
@@ -67,7 +77,64 @@ export async function handleSale(
         sendFailure(res, 'Missing filename');
         return;
       }
-      const body = await readRequestBody(req);
+      let body: Buffer;
+      try {
+        body = await readRequestBody(req, options.file_limit);
+      } catch (err) {
+        sendFailure(res, toErrorMessage(err));
+        return;
+      }
+
+      const isZip =
+        options.zip &&
+        (filename.toLowerCase().endsWith('.zip') || isZipBuffer(body));
+      if (isZip) {
+        let entries: Array<{ path: string; content: Buffer }>;
+        try {
+          entries = await unpackZipToEntries(body, options.file_limit);
+        } catch (err) {
+          sendFailure(res, toErrorMessage(err));
+          return;
+        }
+        const xmlEntries = entries.filter((e) => isXmlEntryPath(e.path));
+        const otherEntries = entries.filter((e) => !isXmlEntryPath(e.path));
+        try {
+          for (const { path: entryPath, content } of xmlEntries) {
+            const orders = parseOrders(content);
+            if (options.onSaleFileParsed) {
+              await options.onSaleFileParsed(entryPath, orders);
+            }
+            await options.onSaleFile(entryPath, content);
+          }
+          for (const { path: pathInArchive, content } of otherEntries) {
+            if (options.onSaleArchiveEntry) {
+              await options.onSaleArchiveEntry(pathInArchive, content);
+            }
+          }
+          sendSuccess(res);
+        } catch (err) {
+          sendFailure(res, toErrorMessage(err));
+        }
+        return;
+      }
+
+      const attachmentExtensions = getAttachmentExtensions(
+        options.allowedAttachmentExtensions
+      );
+      if (isAttachmentByFilename(filename, attachmentExtensions)) {
+        if (!options.onSaleAttachment) {
+          sendFailure(res, 'Unsupported file type');
+          return;
+        }
+        try {
+          const mimeType = getMimeFromRequest(req);
+          await options.onSaleAttachment(filename, body, mimeType);
+          sendSuccess(res);
+        } catch (err) {
+          sendFailure(res, toErrorMessage(err));
+        }
+        return;
+      }
       let orders;
       try {
         orders = parseOrders(body);

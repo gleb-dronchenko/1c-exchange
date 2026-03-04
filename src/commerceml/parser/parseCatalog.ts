@@ -60,7 +60,10 @@ function normalizeProduct(p: unknown): CatalogProduct {
     Группы: x.Группы ? { Ид: toArray((x.Группы as { Ид: unknown }).Ид).map(String) } : undefined,
     Категория: x.Категория != null ? String(x.Категория) : undefined,
     Описание: x.Описание != null ? String(x.Описание) : undefined,
-    Картинка: x.Картинка != null ? String(x.Картинка) : undefined,
+    Картинка: (() => {
+      const arr = toArray(x.Картинка).map((s) => String(s)).filter((s) => s !== '');
+      return arr.length > 0 ? arr : undefined;
+    })(),
     Страна: x.Страна != null ? String(x.Страна) : undefined,
     СтавкиНалогов: x.СтавкиНалогов
       ? {

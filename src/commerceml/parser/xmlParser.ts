@@ -17,6 +17,7 @@ export const defaultParser = new XMLParser({
       'Контрагент',
       'АдресноеПоле',
       'Контакт',
+      'Картинка',
     ];
     return arrays.includes(name);
   },

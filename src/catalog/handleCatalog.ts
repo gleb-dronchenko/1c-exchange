@@ -11,6 +11,16 @@ import {
 import { readRequestBody, toErrorMessage } from '../request/index.js';
 import { getImportProgressMessage } from '../options/index.js';
 import { parseCatalog, parseOffers } from '../commerceml/parser/index.js';
+import {
+  getAttachmentExtensions,
+  isAttachmentByFilename,
+  getMimeFromRequest,
+} from '../attachments/index.js';
+import {
+  isZipBuffer,
+  unpackZipToEntries,
+  isXmlEntryPath,
+} from '../zip/index.js';
 
 /**
  * Handle catalog exchange steps: checkauth, init, file, import.
@@ -49,7 +59,65 @@ export async function handleCatalog(
         sendFailure(res, 'Missing filename');
         return;
       }
-      const body = await readRequestBody(req);
+      let body: Buffer;
+      try {
+        body = await readRequestBody(req, options.file_limit);
+      } catch (err) {
+        sendFailure(res, toErrorMessage(err));
+        return;
+      }
+
+      const isZip =
+        options.zip &&
+        (filename.toLowerCase().endsWith('.zip') || isZipBuffer(body));
+      if (isZip) {
+        let entries: Array<{ path: string; content: Buffer }>;
+        try {
+          entries = await unpackZipToEntries(body, options.file_limit);
+        } catch (err) {
+          sendFailure(res, toErrorMessage(err));
+          return;
+        }
+        const xmlEntries = entries.filter((e) => isXmlEntryPath(e.path));
+        const otherEntries = entries.filter((e) => !isXmlEntryPath(e.path));
+        try {
+          for (const { path: entryPath, content } of xmlEntries) {
+            const catalog = parseCatalog(content);
+            const offers = parseOffers(content);
+            if (options.onCatalogParsed) {
+              await options.onCatalogParsed(entryPath, catalog, offers);
+            }
+            await options.onCatalogFile(entryPath, content);
+          }
+          for (const { path: pathInArchive, content } of otherEntries) {
+            if (options.onCatalogArchiveEntry) {
+              await options.onCatalogArchiveEntry(pathInArchive, content);
+            }
+          }
+          sendSuccess(res);
+        } catch (err) {
+          sendFailure(res, toErrorMessage(err));
+        }
+        return;
+      }
+
+      const attachmentExtensions = getAttachmentExtensions(
+        options.allowedAttachmentExtensions
+      );
+      if (isAttachmentByFilename(filename, attachmentExtensions)) {
+        if (!options.onCatalogAttachment) {
+          sendFailure(res, 'Unsupported file type');
+          return;
+        }
+        try {
+          const mimeType = getMimeFromRequest(req);
+          await options.onCatalogAttachment(filename, body, mimeType);
+          sendSuccess(res);
+        } catch (err) {
+          sendFailure(res, toErrorMessage(err));
+        }
+        return;
+      }
       let catalog;
       let offers;
       try {

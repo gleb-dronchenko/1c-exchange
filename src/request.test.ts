@@ -1,4 +1,4 @@
-import { toErrorMessage, readRequestBody } from './request/index.js';
+import { toErrorMessage, readRequestBody, BodyTooLargeError } from './request/index.js';
 
 describe('toErrorMessage', () => {
   it('returns message for Error', () => {
@@ -49,5 +49,43 @@ describe('readRequestBody', () => {
     } as any;
     const body = await readRequestBody(req);
     expect(body.toString('utf-8')).toBe('hello');
+  });
+
+  it('throws BodyTooLargeError when body exceeds maxBytes', async () => {
+    const req = {
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('abc');
+        yield Buffer.from('def');
+      },
+    } as any;
+    let err: unknown;
+    try {
+      await readRequestBody(req, 5);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(BodyTooLargeError);
+    expect((err as BodyTooLargeError).length).toBe(6);
+    expect((err as BodyTooLargeError).limit).toBe(5);
+  });
+
+  it('returns body when size equals maxBytes', async () => {
+    const req = {
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('hello');
+      },
+    } as any;
+    const body = await readRequestBody(req, 5);
+    expect(body.toString()).toBe('hello');
+  });
+
+  it('returns body when size is under maxBytes', async () => {
+    const req = {
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('hi');
+      },
+    } as any;
+    const body = await readRequestBody(req, 10);
+    expect(body.toString()).toBe('hi');
   });
 });

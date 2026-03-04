@@ -66,7 +66,8 @@ export interface CatalogProduct {
   Группы?: { Ид: string | string[] };
   Категория?: string;
   Описание?: string;
-  Картинка?: string;
+  /** Path(s) to image file(s) from XML element Картинка (tag value). Match with pathInArchive in ZIP. */
+  Картинка?: string[];
   Страна?: string;
   СтавкиНалогов?: { СтавкаНалога: { Наименование: string; Ставка: number }[] };
   ЗначенияРеквизитов?: { ЗначениеРеквизита: { Наименование: string; Значение: string }[] };
@@ -114,6 +115,8 @@ export interface Offer {
   Цена?: number;
   ЦенаЗаЕдиницу?: number;
   Склад?: { Ид: string; Количество: number }[];
+  /** Path(s) to image file(s) from XML element Картинка (Предложение extends Товар). Match with pathInArchive in ZIP. */
+  Картинка?: string[];
   ЗначенияРеквизитов?: { ЗначениеРеквизита: { Наименование: string; Значение: string }[] };
 }
 

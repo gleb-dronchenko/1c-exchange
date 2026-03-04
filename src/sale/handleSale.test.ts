@@ -1,4 +1,5 @@
 import { handleSale } from './handleSale.js';
+import archiver from 'archiver';
 
 function mockRes() {
   const headers: Record<string, string> = {};
@@ -208,10 +209,121 @@ describe('handleSale', () => {
     };
     await handleSale(req, res, {
       ...baseOptions,
+      file_limit: 5000,
       onSaleFileParsed,
       onSaleFile,
     });
     expect(callOrder).toEqual(['onSaleFileParsed', 'onSaleFile']);
     expect(res.getBody()).toBe('success');
+  });
+
+  it('file: calls onSaleAttachment for document by extension and sends success', async () => {
+    const binaryBody = Buffer.from('%PDF-1.4');
+    const req = {
+      url: '/?type=sale&mode=file&filename=doc.pdf',
+      headers: { cookie: 'c=v', 'content-type': 'application/pdf' },
+      [Symbol.asyncIterator]: async function* () {
+        yield binaryBody;
+      },
+    } as any;
+    const res = mockRes();
+    const received: { filename: string; content: Buffer; mimeType?: string }[] = [];
+    const onSaleAttachment = async (
+      filename: string,
+      content: Buffer,
+      mimeType?: string
+    ) => {
+      received.push({ filename, content, mimeType });
+    };
+    await handleSale(req, res, {
+      ...baseOptions,
+      onSaleAttachment,
+    });
+    expect(received).toHaveLength(1);
+    expect(received[0].filename).toBe('doc.pdf');
+    expect(received[0].content.equals(binaryBody)).toBe(true);
+    expect(received[0].mimeType).toBe('application/pdf');
+    expect(res.getBody()).toBe('success');
+  });
+
+  it('file: sends failure when attachment received but onSaleAttachment not set', async () => {
+    const req = {
+      url: '/?type=sale&mode=file&filename=file.pdf',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('binary');
+      },
+    } as any;
+    const res = mockRes();
+    await handleSale(req, res, baseOptions);
+    expect(res.getBody()).toBe('failure\nUnsupported file type');
+  });
+
+  it('file: sends failure when body exceeds file_limit', async () => {
+    const req = {
+      url: '/?type=sale&mode=file&filename=orders.xml',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.alloc(200);
+      },
+    } as any;
+    const res = mockRes();
+    await handleSale(req, res, { ...baseOptions, file_limit: 100 });
+    expect(res.getBody()).toMatch(/^failure\n/);
+    expect(res.getBody()).toContain('file_limit');
+  });
+
+  it('file: when zip=true and body is invalid ZIP, sends failure (exchange error)', async () => {
+    const req = {
+      url: '/?type=sale&mode=file&filename=orders.zip',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('not a zip');
+      },
+    } as any;
+    const res = mockRes();
+    await handleSale(req, res, { ...baseOptions, zip: true, onSaleFile: async () => {} });
+    expect(res.getBody()).toMatch(/^failure\n/);
+  });
+
+  it('file: when zip=true and body is ZIP, unpacks and calls callbacks then success', async () => {
+    const minimalOrdersXml =
+      '<?xml version="1.0"?><КоммерческаяИнформация xmlns="urn:1C.ru:commerceml_2" ВерсияСхемы="2.08"><Документ><Номер>1</Номер><Дата>2024-01-01</Дата><ХозОперация>Заказ</ХозОперация><Роль>Продавец</Роль><Валюта>RUB</Валюта><Курс>1</Курс><Сумма>100</Сумма><Контрагенты/><Товары/></Документ></КоммерческаяИнформация>';
+    const zipBuffer = await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      const archive = archiver('zip', { zlib: { level: 0 } });
+      archive.on('data', (chunk: Buffer) => chunks.push(chunk));
+      archive.on('error', reject);
+      archive.on('end', () => resolve(Buffer.concat(chunks)));
+      archive.append(minimalOrdersXml, { name: 'orders.xml' });
+      archive.append(Buffer.from('%PDF'), { name: 'docs/invoice.pdf' });
+      archive.finalize();
+    });
+    const req = {
+      url: '/?type=sale&mode=file&filename=orders.zip',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield zipBuffer;
+      },
+    } as any;
+    const res = mockRes();
+    const saleFiles: [string, Buffer][] = [];
+    const archiveEntries: [string, Buffer][] = [];
+    await handleSale(req, res, {
+      ...baseOptions,
+      zip: true,
+      file_limit: 100000,
+      onSaleFile: async (name, content) => {
+        saleFiles.push([name, content]);
+      },
+      onSaleArchiveEntry: async (pathInArchive, content) => {
+        archiveEntries.push([pathInArchive, content]);
+      },
+    });
+    expect(res.getBody()).toBe('success');
+    expect(saleFiles).toHaveLength(1);
+    expect(saleFiles[0][0]).toBe('orders.xml');
+    expect(archiveEntries).toHaveLength(1);
+    expect(archiveEntries[0][0]).toBe('docs/invoice.pdf');
   });
 });

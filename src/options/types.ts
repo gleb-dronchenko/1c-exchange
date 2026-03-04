@@ -41,4 +41,22 @@ export interface ExchangeOptions {
   ) => Promise<void>;
   /** Called after a sale file (e.g. orders.xml) is received and parsed. */
   onSaleFileParsed?: (filename: string, orders: CommerceMLOrder[]) => Promise<void>;
+  /** Optional: extra extensions treated as binary attachments (e.g. "zip"). Built-in list includes images and documents. */
+  allowedAttachmentExtensions?: string[];
+  /** Called when a catalog file is a binary attachment (image/document by extension), not XML. */
+  onCatalogAttachment?: (
+    filename: string,
+    content: Buffer,
+    mimeType?: string
+  ) => Promise<void>;
+  /** Called when a sale file is a binary attachment (image/document by extension), not XML. */
+  onSaleAttachment?: (
+    filename: string,
+    content: Buffer,
+    mimeType?: string
+  ) => Promise<void>;
+  /** Called for each non-XML file inside a catalog ZIP (path relative to archive root, e.g. import_files/xxx.jpg). */
+  onCatalogArchiveEntry?: (pathInArchive: string, content: Buffer) => Promise<void>;
+  /** Called for each non-XML file inside a sale ZIP (path relative to archive root). */
+  onSaleArchiveEntry?: (pathInArchive: string, content: Buffer) => Promise<void>;
 }

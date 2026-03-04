@@ -1,4 +1,5 @@
 import { handleCatalog } from './handleCatalog.js';
+import archiver from 'archiver';
 
 function mockRes() {
   const headers: Record<string, string> = {};
@@ -176,6 +177,64 @@ describe('handleCatalog', () => {
     expect(res.getBody()).toBe('success');
   });
 
+  it('file: calls onCatalogAttachment for image by extension and sends success', async () => {
+    const binaryBody = Buffer.from([0xff, 0xd8, 0xff]);
+    const req = {
+      url: '/?type=catalog&mode=file&filename=image.jpg',
+      headers: { cookie: 'c=v', 'content-type': 'image/jpeg' },
+      [Symbol.asyncIterator]: async function* () {
+        yield binaryBody;
+      },
+    } as any;
+    const res = mockRes();
+    const received: { filename: string; content: Buffer; mimeType?: string }[] = [];
+    const onCatalogAttachment = async (
+      filename: string,
+      content: Buffer,
+      mimeType?: string
+    ) => {
+      received.push({ filename, content, mimeType });
+    };
+    await handleCatalog(req, res, {
+      ...baseOptions,
+      onCatalogAttachment,
+    });
+    expect(received).toHaveLength(1);
+    expect(received[0].filename).toBe('image.jpg');
+    expect(Buffer.isBuffer(received[0].content)).toBe(true);
+    expect(received[0].content.equals(binaryBody)).toBe(true);
+    expect(received[0].mimeType).toBe('image/jpeg');
+    expect(res.getBody()).toBe('success');
+  });
+
+  it('file: sends failure when attachment received but onCatalogAttachment not set', async () => {
+    const req = {
+      url: '/?type=catalog&mode=file&filename=photo.png',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from([0x89, 0x50, 0x4e]);
+      },
+    } as any;
+    const res = mockRes();
+    await handleCatalog(req, res, baseOptions);
+    expect(res.getBody()).toBe('failure\nUnsupported file type');
+  });
+
+  it('file: sends failure when body exceeds file_limit', async () => {
+    const req = {
+      url: '/?type=catalog&mode=file&filename=import.xml',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.alloc(100);
+        yield Buffer.alloc(100);
+      },
+    } as any;
+    const res = mockRes();
+    await handleCatalog(req, res, { ...baseOptions, file_limit: 150 });
+    expect(res.getBody()).toMatch(/^failure\n/);
+    expect(res.getBody()).toContain('file_limit');
+  });
+
   it('import: sends failure when filename missing', async () => {
     const req = { url: '/?type=catalog&mode=import', headers: { cookie: 'c=v' } } as any;
     const res = mockRes();
@@ -198,5 +257,60 @@ describe('handleCatalog', () => {
       onImport: async () => ({ progress: '50%' }),
     });
     expect(res.getBody()).toBe('progress\n50%');
+  });
+
+  it('file: when zip=true and body is invalid ZIP, sends failure (exchange error)', async () => {
+    const req = {
+      url: '/?type=catalog&mode=file&filename=import.zip',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield Buffer.from('not a zip');
+      },
+    } as any;
+    const res = mockRes();
+    await handleCatalog(req, res, { ...baseOptions, zip: true, onCatalogFile: async () => {} });
+    expect(res.getBody()).toMatch(/^failure\n/);
+  });
+
+  it('file: when zip=true and body is ZIP, unpacks and calls callbacks then success', async () => {
+    const minimalXml =
+      '<?xml version="1.0"?><КоммерческаяИнформация xmlns="urn:1C.ru:commerceml_2" ВерсияСхемы="2.08"/>';
+    const zipBuffer = await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      const archive = archiver('zip', { zlib: { level: 0 } });
+      archive.on('data', (chunk: Buffer) => chunks.push(chunk));
+      archive.on('error', reject);
+      archive.on('end', () => resolve(Buffer.concat(chunks)));
+      archive.append(minimalXml, { name: 'import.xml' });
+      archive.append(Buffer.from([0xff, 0xd8]), { name: 'import_files/photo.jpg' });
+      archive.finalize();
+    });
+    const req = {
+      url: '/?type=catalog&mode=file&filename=import.zip',
+      headers: { cookie: 'c=v' },
+      [Symbol.asyncIterator]: async function* () {
+        yield zipBuffer;
+      },
+    } as any;
+    const res = mockRes();
+    const catalogFiles: [string, Buffer][] = [];
+    const archiveEntries: [string, Buffer][] = [];
+    await handleCatalog(req, res, {
+      ...baseOptions,
+      zip: true,
+      file_limit: 100000,
+      onCatalogFile: async (name, content) => {
+        catalogFiles.push([name, content]);
+      },
+      onCatalogArchiveEntry: async (pathInArchive, content) => {
+        archiveEntries.push([pathInArchive, content]);
+      },
+    });
+    expect(res.getBody()).toBe('success');
+    expect(catalogFiles).toHaveLength(1);
+    expect(catalogFiles[0][0]).toBe('import.xml');
+    expect(archiveEntries).toHaveLength(1);
+    expect(archiveEntries[0][0]).toBe('import_files/photo.jpg');
+    expect(archiveEntries[0][1].equals(Buffer.from([0xff, 0xd8]))).toBe(true);
   });
 });

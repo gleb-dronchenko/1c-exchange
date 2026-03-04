@@ -35,6 +35,10 @@ function normalizeOffer(o: unknown): Offer {
     Цена: x.Цена != null ? Number(x.Цена) : undefined,
     ЦенаЗаЕдиницу: x.ЦенаЗаЕдиницу != null ? Number(x.ЦенаЗаЕдиницу) : undefined,
     Склад: warehouseList,
+    Картинка: (() => {
+      const arr = toArray(x.Картинка).map((s) => String(s)).filter((s) => s !== '');
+      return arr.length > 0 ? arr : undefined;
+    })(),
     ЗначенияРеквизитов: x.ЗначенияРеквизитов
       ? {
           ЗначениеРеквизита: toArray(
