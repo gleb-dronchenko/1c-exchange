@@ -8,11 +8,13 @@ export function buildOrderItem(item: CommerceMLOrder['Товары']['Товар
     el('Количество', item.Количество) +
     el('ЦенаЗаЕдиницу', item.ЦенаЗаЕдиницу) +
     el('Сумма', item.Сумма);
+
   if (item.Единица) out += el('Единица', item.Единица);
   if (item.ЗначенияРеквизитов) {
     const list = Array.isArray(item.ЗначенияРеквизитов.ЗначениеРеквизита)
       ? item.ЗначенияРеквизитов.ЗначениеРеквизита
       : [item.ЗначенияРеквизитов.ЗначениеРеквизита];
+
     out += '<ЗначенияРеквизитов>';
     for (const r of list) {
       out +=
@@ -23,5 +25,6 @@ export function buildOrderItem(item: CommerceMLOrder['Товары']['Товар
     }
     out += '</ЗначенияРеквизитов>';
   }
+
   return '<Товар>' + out + '</Товар>';
 }

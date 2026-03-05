@@ -7,5 +7,6 @@ export function getImportProgressMessage(result: ImportResult | void): string | 
   if (result && typeof result === 'object' && result.progress !== undefined) {
     return result.progress;
   }
+
   return null;
 }

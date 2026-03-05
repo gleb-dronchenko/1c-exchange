@@ -54,6 +54,7 @@ describe('buildOrdersXml', () => {
 
   it('builds valid XML with one order', () => {
     const xml = buildOrdersXml([minimalOrder]);
+
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain('КоммерческаяИнформация');
     expect(xml).toContain('ВерсияСхемы="2.03"');
@@ -67,6 +68,7 @@ describe('buildOrdersXml', () => {
 
   it('builds XML with multiple orders', () => {
     const xml = buildOrdersXml([minimalOrder, { ...minimalOrder, Ид: '2', Номер: '101' }]);
+
     expect(xml).toContain('<Ид>1</Ид>');
     expect(xml).toContain('<Ид>2</Ид>');
   });
@@ -75,12 +77,11 @@ describe('buildOrdersXml', () => {
     const orderWithAmp: CommerceMLOrder = {
       ...minimalOrder,
       Контрагенты: {
-        Контрагент: [
-          { ...minimalOrder.Контрагенты.Контрагент[0], Наименование: 'A & B Co' },
-        ],
+        Контрагент: [{ ...minimalOrder.Контрагенты.Контрагент[0], Наименование: 'A & B Co' }],
       },
     };
     const xml = buildOrdersXml([orderWithAmp]);
+
     expect(xml).toContain('A &amp; B Co');
   });
 
@@ -89,6 +90,7 @@ describe('buildOrdersXml', () => {
       schemaVersion: '2.08',
       dateFormed: '2024-02-01',
     });
+
     expect(xml).toContain('ВерсияСхемы="2.08"');
     expect(xml).toContain('ДатаФормирования="2024-02-01"');
   });

@@ -1,9 +1,10 @@
-import { ordersPayloadToXml } from './sale/index.js';
 import type { CommerceMLOrder } from './commerceml/types.js';
+import { ordersPayloadToXml } from './sale/index.js';
 
 describe('ordersPayloadToXml', () => {
   it('returns string as-is when payload is string', () => {
     const xml = '<КоммерческаяИнформация></КоммерческаяИнформация>';
+
     expect(ordersPayloadToXml(xml)).toBe(xml);
   });
 
@@ -19,16 +20,20 @@ describe('ordersPayloadToXml', () => {
         Курс: 1,
         Сумма: 100,
         Контрагенты: { Контрагент: [{ Ид: 'c1', Наименование: 'Buyer', Роль: 'Покупатель' }] },
-        Товары: { Товар: [{ Ид: 'p1', Наименование: 'P', Количество: 1, ЦенаЗаЕдиницу: 100, Сумма: 100 }] },
+        Товары: {
+          Товар: [{ Ид: 'p1', Наименование: 'P', Количество: 1, ЦенаЗаЕдиницу: 100, Сумма: 100 }],
+        },
       },
     ];
     const xml = ordersPayloadToXml(orders);
+
     expect(xml).toContain('КоммерческаяИнформация');
     expect(xml).toContain('<Ид>1</Ид>');
   });
 
   it('returns empty document when payload is empty array', () => {
     const xml = ordersPayloadToXml([]);
+
     expect(xml).toContain('КоммерческаяИнформация');
     expect(xml).toContain('ВерсияСхемы');
   });

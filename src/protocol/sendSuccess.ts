@@ -6,5 +6,6 @@ import { sendProtocolLines } from './sendProtocolLines.js';
  */
 export function sendSuccess(res: ExchangeResponse, extraLines?: string[]): void {
   const lines = ['success', ...(extraLines ?? [])];
+
   sendProtocolLines(res, lines);
 }

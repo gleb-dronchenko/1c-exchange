@@ -18,10 +18,12 @@ describe('parseCatalog', () => {
       </Каталог>
     </КоммерческаяИнформация>`;
     const out = parseCatalog(xml);
+
     expect(out).not.toBeNull();
     expect(out!.ВерсияСхемы).toBe('2.08');
     expect(out!.Каталог).toBeDefined();
     const cat = Array.isArray(out!.Каталог) ? out!.Каталог[0] : out!.Каталог;
+
     expect(cat).toBeDefined();
     if (!cat) return;
     expect(cat.Ид).toBe('cat-1');
@@ -50,8 +52,10 @@ describe('parseCatalog', () => {
       </Каталог>
     </КоммерческаяИнформация>`;
     const out = parseCatalog(xml);
+
     expect(out).not.toBeNull();
     const cat = Array.isArray(out!.Каталог) ? out!.Каталог[0] : out!.Каталог;
+
     expect(cat?.Товары?.Товар).toHaveLength(2);
     expect(cat!.Товары!.Товар[0].Картинка).toEqual(['import_files/f8/photo.jpg']);
     expect(cat!.Товары!.Товар[1].Картинка).toEqual([
@@ -80,17 +84,20 @@ describe('parseOffers', () => {
       </ПакетПредложений>
     </КоммерческаяИнформация>`;
     const out = parseOffers(xml);
+
     expect(out).not.toBeNull();
     expect(out!.ПакетПредложений).toBeDefined();
     const pack = Array.isArray(out!.ПакетПредложений)
       ? out!.ПакетПредложений[0]
       : out!.ПакетПредложений;
+
     expect(pack).toBeDefined();
     if (!pack) return;
     expect(pack.Предложения?.Предложение).toHaveLength(1);
     const offer = Array.isArray(pack.Предложения!.Предложение)
       ? pack.Предложения!.Предложение[0]
       : pack.Предложения!.Предложение;
+
     expect(offer).toBeDefined();
     if (!offer) return;
     expect(offer.Ид).toBe('offer-1');
@@ -112,6 +119,7 @@ describe('parseOffers', () => {
       </ПакетПредложений>
     </КоммерческаяИнформация>`;
     const out = parseOffers(xml);
+
     expect(out).not.toBeNull();
     const pack = Array.isArray(out!.ПакетПредложений)
       ? out!.ПакетПредложений[0]
@@ -119,6 +127,7 @@ describe('parseOffers', () => {
     const offer = Array.isArray(pack!.Предложения!.Предложение)
       ? pack!.Предложения!.Предложение[0]
       : pack!.Предложения!.Предложение;
+
     expect(offer).toBeDefined();
     expect(offer.Картинка).toEqual(['import_files/f8/offer.jpg']);
   });

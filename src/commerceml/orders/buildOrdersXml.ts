@@ -1,6 +1,6 @@
 import type { CommerceMLOrder } from '../types.js';
-import { escapeXml } from './escapeXml.js';
 import { buildDocument } from './buildDocument.js';
+import { escapeXml } from './escapeXml.js';
 
 const XML_DECL = '<?xml version="1.0" encoding="UTF-8"?>';
 const NS = 'urn:1C.ru:commerceml_2';
@@ -16,9 +16,11 @@ export function buildOrdersXml(
   const version = options?.schemaVersion ?? '2.03';
   const dateFormed = options?.dateFormed ?? new Date().toISOString().slice(0, 10);
   let body = '';
+
   for (const order of orders) {
     body += buildDocument(order);
   }
+
   return (
     XML_DECL +
     '\n' +

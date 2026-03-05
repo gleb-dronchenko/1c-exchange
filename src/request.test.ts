@@ -1,4 +1,4 @@
-import { toErrorMessage, readRequestBody, BodyTooLargeError } from './request/index.js';
+import { BodyTooLargeError, readRequestBody, toErrorMessage } from './request/index.js';
 
 describe('toErrorMessage', () => {
   it('returns message for Error', () => {
@@ -25,6 +25,7 @@ describe('readRequestBody', () => {
       [Symbol.asyncIterator]: async function* () {},
     } as any;
     const body = await readRequestBody(req);
+
     expect(Buffer.isBuffer(body)).toBe(true);
     expect(body.length).toBe(0);
   });
@@ -38,6 +39,7 @@ describe('readRequestBody', () => {
       },
     } as any;
     const body = await readRequestBody(req);
+
     expect(body.toString()).toBe('hello world');
   });
 
@@ -48,6 +50,7 @@ describe('readRequestBody', () => {
       },
     } as any;
     const body = await readRequestBody(req);
+
     expect(body.toString('utf-8')).toBe('hello');
   });
 
@@ -59,6 +62,7 @@ describe('readRequestBody', () => {
       },
     } as any;
     let err: unknown;
+
     try {
       await readRequestBody(req, 5);
     } catch (e) {
@@ -76,6 +80,7 @@ describe('readRequestBody', () => {
       },
     } as any;
     const body = await readRequestBody(req, 5);
+
     expect(body.toString()).toBe('hello');
   });
 
@@ -86,6 +91,7 @@ describe('readRequestBody', () => {
       },
     } as any;
     const body = await readRequestBody(req, 10);
+
     expect(body.toString()).toBe('hi');
   });
 });

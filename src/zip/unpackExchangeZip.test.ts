@@ -1,10 +1,6 @@
-import {
-  isZipBuffer,
-  unpackZipToEntries,
-  isXmlEntryPath,
-  ZipUnpackError,
-} from './index.js';
 import archiver from 'archiver';
+
+import { isXmlEntryPath, isZipBuffer, unpackZipToEntries, ZipUnpackError } from './index.js';
 
 function createZipBuffer(
   entries: Array<{ name: string; content: string | Buffer }>
@@ -12,14 +8,14 @@ function createZipBuffer(
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     const archive = archiver('zip', { zlib: { level: 0 } });
+
     archive.on('data', (chunk: Buffer) => chunks.push(chunk));
     archive.on('error', reject);
     archive.on('end', () => resolve(Buffer.concat(chunks)));
     for (const e of entries) {
-      archive.append(
-        typeof e.content === 'string' ? Buffer.from(e.content, 'utf-8') : e.content,
-        { name: e.name }
-      );
+      archive.append(typeof e.content === 'string' ? Buffer.from(e.content, 'utf-8') : e.content, {
+        name: e.name,
+      });
     }
     archive.finalize();
   });
@@ -57,8 +53,10 @@ describe('unpackExchangeZip', () => {
         { name: 'import_files/f/photo.jpg', content: Buffer.from([0xff, 0xd8]) },
       ]);
       const entries = await unpackZipToEntries(zip, 10000);
+
       expect(entries).toHaveLength(2);
       const byPath = Object.fromEntries(entries.map((e) => [e.path, e.content]));
+
       expect(byPath['import.xml'].toString()).toBe('<root/>');
       expect(byPath['import_files/f/photo.jpg'].equals(Buffer.from([0xff, 0xd8]))).toBe(true);
     });
@@ -69,19 +67,20 @@ describe('unpackExchangeZip', () => {
         { name: 'file.txt', content: 'hi' },
       ]);
       const entries = await unpackZipToEntries(zip, 10000);
+
       expect(entries).toHaveLength(1);
       expect(entries[0].path).toBe('file.txt');
     });
 
     it('throws ZipUnpackError when buffer is not ZIP', async () => {
       const notZip = Buffer.from('not a zip');
+
       await expect(unpackZipToEntries(notZip, 10000)).rejects.toThrow(ZipUnpackError);
     });
 
     it('throws when unpacked size exceeds limit', async () => {
-      const zip = await createZipBuffer([
-        { name: 'a.txt', content: '12345' },
-      ]);
+      const zip = await createZipBuffer([{ name: 'a.txt', content: '12345' }]);
+
       await expect(unpackZipToEntries(zip, 2)).rejects.toThrow(ZipUnpackError);
       await expect(unpackZipToEntries(zip, 2)).rejects.toThrow(/exceeds limit/);
     });

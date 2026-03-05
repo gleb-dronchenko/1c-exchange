@@ -1,9 +1,12 @@
-import yauzl from 'yauzl';
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
+
+import yauzl, { type Entry, type ZipFile } from 'yauzl';
+
 import { ZipUnpackError } from './ZipUnpackError.js';
 
 function streamToBuffer(stream: Readable): Promise<Buffer> {
   const chunks: Buffer[] = [];
+
   return new Promise((resolve, reject) => {
     stream.on('data', (chunk: Buffer) => chunks.push(chunk));
     stream.on('end', () => resolve(Buffer.concat(chunks)));
@@ -13,7 +16,9 @@ function streamToBuffer(stream: Readable): Promise<Buffer> {
 
 function normalizePath(raw: string): string {
   let path = raw.replace(/\\/g, '/');
+
   if (path.startsWith('/')) path = path.slice(1);
+
   return path;
 }
 
@@ -31,78 +36,91 @@ export function unpackZipToEntries(
     const entries: Array<{ path: string; content: Buffer }> = [];
     let totalBytes = 0;
 
-    yauzl.fromBuffer(buffer, { lazyEntries: true }, (err, zipfile) => {
-      if (err) {
-        reject(new ZipUnpackError(err.message));
-        return;
-      }
-      if (!zipfile) {
-        reject(new ZipUnpackError('Failed to open ZIP'));
-        return;
-      }
+    yauzl.fromBuffer(
+      buffer,
+      { lazyEntries: true },
+      (err: Error | null, zipfile?: ZipFile | null) => {
+        if (err) {
+          reject(new ZipUnpackError(err.message));
 
-      const processNext = () => {
-        zipfile.readEntry();
-      };
-
-      zipfile.on('end', () => {
-        zipfile.close();
-        resolve(entries);
-      });
-
-      zipfile.on('entry', (entry) => {
-        if (!entry) {
-          processNext();
           return;
         }
-        const path = normalizePath(entry.fileName);
-        if (path.endsWith('/') || !path) {
-          processNext();
+        if (!zipfile) {
+          reject(new ZipUnpackError('Failed to open ZIP'));
+
           return;
         }
-        if (totalBytes + entry.uncompressedSize > maxUnpackedBytes) {
+
+        const processNext = () => {
+          zipfile.readEntry();
+        };
+
+        zipfile.on('end', () => {
           zipfile.close();
-          reject(
-            new ZipUnpackError(
-              `Unpacked size exceeds limit: ${totalBytes + entry.uncompressedSize} > ${maxUnpackedBytes}`
-            )
-          );
-          return;
-        }
-
-        zipfile.openReadStream(entry, (openErr, readStream) => {
-          if (openErr) {
-            zipfile.close();
-            reject(new ZipUnpackError(openErr.message));
-            return;
-          }
-          if (!readStream) {
-            processNext();
-            return;
-          }
-          streamToBuffer(readStream)
-            .then((content) => {
-              totalBytes += content.length;
-              if (totalBytes > maxUnpackedBytes) {
-                zipfile.close();
-                reject(
-                  new ZipUnpackError(
-                    `Unpacked size exceeds limit: ${totalBytes} > ${maxUnpackedBytes}`
-                  )
-                );
-                return;
-              }
-              entries.push({ path, content });
-              processNext();
-            })
-            .catch((e) => {
-              zipfile.close();
-              reject(new ZipUnpackError(e?.message ?? String(e)));
-            });
+          resolve(entries);
         });
-      });
 
-      processNext();
-    });
+        zipfile.on('entry', (entry: Entry) => {
+          if (!entry) {
+            processNext();
+
+            return;
+          }
+          const path = normalizePath(entry.fileName);
+
+          if (path.endsWith('/') || !path) {
+            processNext();
+
+            return;
+          }
+          if (totalBytes + entry.uncompressedSize > maxUnpackedBytes) {
+            zipfile.close();
+            reject(
+              new ZipUnpackError(
+                `Unpacked size exceeds limit: ${totalBytes + entry.uncompressedSize} > ${maxUnpackedBytes}`
+              )
+            );
+
+            return;
+          }
+
+          zipfile.openReadStream(entry, (openErr: Error | null, readStream: Readable | null) => {
+            if (openErr) {
+              zipfile.close();
+              reject(new ZipUnpackError(openErr.message));
+
+              return;
+            }
+            if (!readStream) {
+              processNext();
+
+              return;
+            }
+            streamToBuffer(readStream)
+              .then((content) => {
+                totalBytes += content.length;
+                if (totalBytes > maxUnpackedBytes) {
+                  zipfile.close();
+                  reject(
+                    new ZipUnpackError(
+                      `Unpacked size exceeds limit: ${totalBytes} > ${maxUnpackedBytes}`
+                    )
+                  );
+
+                  return;
+                }
+                entries.push({ path, content });
+                processNext();
+              })
+              .catch((e: unknown) => {
+                zipfile.close();
+                reject(new ZipUnpackError(e instanceof Error ? e.message : String(e)));
+              });
+          });
+        });
+
+        processNext();
+      }
+    );
   });
 }

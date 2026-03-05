@@ -3,5 +3,6 @@
  */
 export function isXmlEntryPath(pathInArchive: string): boolean {
   const lower = pathInArchive.toLowerCase();
+
   return lower.endsWith('.xml');
 }

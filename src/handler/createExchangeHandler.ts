@@ -1,6 +1,6 @@
-import type { ExchangeRequest, ExchangeResponse, ExchangeOptions } from '../options/index.js';
-import { parseExchangeQuery, sendFailure } from '../protocol/index.js';
 import { handleCatalog } from '../catalog/index.js';
+import type { ExchangeOptions, ExchangeRequest, ExchangeResponse } from '../options/index.js';
+import { parseExchangeQuery, sendFailure } from '../protocol/index.js';
 import { handleSale } from '../sale/index.js';
 
 /**
@@ -14,8 +14,10 @@ export function createExchangeHandler(
     res: ExchangeResponse
   ): Promise<void> {
     const parsed = parseExchangeQuery(req);
+
     if (!parsed) {
       sendFailure(res, 'Invalid request: missing or invalid type/mode');
+
       return;
     }
     if (parsed.type === 'catalog') {

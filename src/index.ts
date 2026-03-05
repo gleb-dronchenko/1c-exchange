@@ -3,30 +3,31 @@
  * @packageDocumentation
  */
 
-export { createExchangeHandler } from './handler/index.js';
-export type { ExchangeOptions, ExchangeRequest, ExchangeResponse, AuthResult, ImportResult } from './options/index.js';
-export { getImportProgressMessage } from './options/index.js';
-export { toErrorMessage, readRequestBody, BodyTooLargeError } from './request/index.js';
-export { ordersPayloadToXml } from './sale/index.js';
-export type {
-  CommerceMLOrder,
-  OrderItem,
-  OrderContragent,
-  OrderAddress,
-  CommercialInfoCatalog,
-  CommercialInfoOffers,
-} from './commerceml/types.js';
-export { parseCatalog, parseOffers, parseOrders } from './commerceml/parser/index.js';
-export { buildOrdersXml, escapeXml } from './commerceml/orders/index.js';
 export {
-  isAttachmentByFilename,
   ATTACHMENT_EXTENSIONS,
   getAttachmentExtensions,
   getMimeFromRequest,
+  isAttachmentByFilename,
 } from './attachments/index.js';
-export {
-  isZipBuffer,
-  unpackZipToEntries,
-  isXmlEntryPath,
-  ZipUnpackError,
-} from './zip/index.js';
+export { buildOrdersXml, escapeXml } from './commerceml/orders/index.js';
+export { parseCatalog, parseOffers, parseOrders } from './commerceml/parser/index.js';
+export type {
+  CommerceMLOrder,
+  CommercialInfoCatalog,
+  CommercialInfoOffers,
+  OrderAddress,
+  OrderContragent,
+  OrderItem,
+} from './commerceml/types.js';
+export { createExchangeHandler } from './handler/index.js';
+export type {
+  AuthResult,
+  ExchangeOptions,
+  ExchangeRequest,
+  ExchangeResponse,
+  ImportResult,
+} from './options/index.js';
+export { getImportProgressMessage } from './options/index.js';
+export { BodyTooLargeError, readRequestBody, toErrorMessage } from './request/index.js';
+export { ordersPayloadToXml } from './sale/index.js';
+export { isXmlEntryPath, isZipBuffer, unpackZipToEntries, ZipUnpackError } from './zip/index.js';

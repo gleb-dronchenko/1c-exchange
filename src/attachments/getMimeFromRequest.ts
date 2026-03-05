@@ -6,7 +6,9 @@ import type { ExchangeRequest } from '../options/index.js';
  */
 export function getMimeFromRequest(req: ExchangeRequest): string | undefined {
   const raw = req.headers['content-type'];
+
   if (typeof raw !== 'string') return undefined;
   const main = raw.split(';')[0].trim();
+
   return main || undefined;
 }

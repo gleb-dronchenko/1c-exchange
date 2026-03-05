@@ -1,7 +1,7 @@
 import type { CommerceMLOrder } from '../types.js';
-import { el } from './el.js';
 import { buildContragent } from './buildContragent.js';
 import { buildOrderItem } from './buildOrderItem.js';
+import { el } from './el.js';
 
 export function buildDocument(order: CommerceMLOrder): string {
   let out =
@@ -18,6 +18,7 @@ export function buildDocument(order: CommerceMLOrder): string {
       ? order.Контрагенты.Контрагент
       : [order.Контрагенты.Контрагент]
     : [];
+
   out += '<Контрагенты>';
   for (const c of contragents) {
     out += buildContragent(c);
@@ -28,6 +29,7 @@ export function buildDocument(order: CommerceMLOrder): string {
       ? order.Товары.Товар
       : [order.Товары.Товар]
     : [];
+
   out += '<Товары>';
   for (const t of items) {
     out += buildOrderItem(t);
@@ -39,6 +41,7 @@ export function buildDocument(order: CommerceMLOrder): string {
     const list = Array.isArray(order.ЗначенияРеквизитов.ЗначениеРеквизита)
       ? order.ЗначенияРеквизитов.ЗначениеРеквизита
       : [order.ЗначенияРеквизитов.ЗначениеРеквизита];
+
     out += '<ЗначенияРеквизитов>';
     for (const r of list) {
       out +=
@@ -49,5 +52,6 @@ export function buildDocument(order: CommerceMLOrder): string {
     }
     out += '</ЗначенияРеквизитов>';
   }
+
   return '<Документ>' + out + '</Документ>';
 }

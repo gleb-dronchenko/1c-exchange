@@ -12,9 +12,12 @@ export async function ensureCookieAuth(
 ): Promise<boolean> {
   if (!cookieAuth) return true;
   const ok = await cookieAuth(req);
+
   if (!ok) {
     sendFailure(res, 'Invalid or missing cookie');
+
     return false;
   }
+
   return true;
 }

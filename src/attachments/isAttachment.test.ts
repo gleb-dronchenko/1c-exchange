@@ -1,8 +1,8 @@
 import {
   ATTACHMENT_EXTENSIONS,
   getAttachmentExtensions,
-  isAttachmentByFilename,
   getMimeFromRequest,
+  isAttachmentByFilename,
 } from './index.js';
 
 describe('isAttachment', () => {
@@ -40,6 +40,7 @@ describe('isAttachment', () => {
 
     it('uses custom extensions when provided', () => {
       const custom = getAttachmentExtensions(['zip']);
+
       expect(isAttachmentByFilename('archive.zip', custom)).toBe(true);
       expect(isAttachmentByFilename('import.xml', custom)).toBe(false);
     });
@@ -48,12 +49,14 @@ describe('isAttachment', () => {
   describe('getAttachmentExtensions', () => {
     it('returns built-in set when no additional', () => {
       const set = getAttachmentExtensions();
+
       expect(set).toBe(ATTACHMENT_EXTENSIONS);
       expect(set.has('pdf')).toBe(true);
     });
 
     it('merges additional extensions in lower case', () => {
       const set = getAttachmentExtensions(['ZIP']);
+
       expect(set.has('zip')).toBe(true);
       expect(set.has('pdf')).toBe(true);
     });
@@ -62,21 +65,25 @@ describe('isAttachment', () => {
   describe('getMimeFromRequest', () => {
     it('returns content-type without parameters', () => {
       const req = { headers: { 'content-type': 'image/jpeg' } } as any;
+
       expect(getMimeFromRequest(req)).toBe('image/jpeg');
     });
 
     it('strips parameters', () => {
       const req = { headers: { 'content-type': 'application/pdf; charset=utf-8' } } as any;
+
       expect(getMimeFromRequest(req)).toBe('application/pdf');
     });
 
     it('returns undefined when no content-type', () => {
       const req = { headers: {} } as any;
+
       expect(getMimeFromRequest(req)).toBeUndefined();
     });
 
     it('returns undefined when content-type is not string', () => {
       const req = { headers: { 'content-type': ['a', 'b'] } } as any;
+
       expect(getMimeFromRequest(req)).toBeUndefined();
     });
   });

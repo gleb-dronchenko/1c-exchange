@@ -1,2 +1,2 @@
-export { ordersPayloadToXml } from './ordersPayloadToXml.js';
 export { handleSale } from './handleSale.js';
+export { ordersPayloadToXml } from './ordersPayloadToXml.js';

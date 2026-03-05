@@ -1,5 +1,5 @@
-import type { CommerceMLOrder } from '../commerceml/types.js';
 import { buildOrdersXml } from '../commerceml/orders/index.js';
+import type { CommerceMLOrder } from '../commerceml/types.js';
 
 /**
  * Convert getOrders() result to XML string (passthrough if already string).

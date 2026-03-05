@@ -12,7 +12,9 @@ export function isAttachmentByFilename(
   extensions?: ReadonlySet<string>
 ): boolean {
   const ext = filename.split('.').pop()?.toLowerCase();
+
   if (!ext) return false;
   const set = extensions ?? ATTACHMENT_EXTENSIONS;
+
   return set.has(ext);
 }

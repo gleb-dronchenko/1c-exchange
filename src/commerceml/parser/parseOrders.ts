@@ -1,104 +1,124 @@
 import type { Buffer } from 'node:buffer';
+
 import type { CommerceMLOrder, OrderContragent, OrderItem } from '../types.js';
-import { defaultParser, toArray } from './xmlParser.js';
+import { defaultParser, getArrayFrom, isXmlRecord, safeStr, toArray } from './xmlParser.js';
 
 /**
  * Parse CommerceML orders XML (КоммерческаяИнформация with Документ elements) into CommerceMLOrder[].
  */
 export function parseOrders(xml: string | Buffer): CommerceMLOrder[] {
   const str = typeof xml === 'string' ? xml : xml.toString('utf-8');
-  const parsed = defaultParser.parse(str);
-  const root = parsed?.КоммерческаяИнформация;
-  if (!root?.Документ) return [];
+  const parsed: unknown = defaultParser.parse(str);
+
+  if (!isXmlRecord(parsed)) return [];
+  const root = parsed.КоммерческаяИнформация;
+
+  if (!isXmlRecord(root) || root.Документ == null) return [];
   const docs = toArray(root.Документ);
+
   return docs.map(normalizeOrder);
 }
 
 function normalizeOrder(d: unknown): CommerceMLOrder {
-  const x = d as Record<string, unknown>;
-  const contragents = x.Контрагенты
-    ? toArray((x.Контрагенты as { Контрагент: unknown }).Контрагент).map(normalizeContragent)
-    : [];
-  const items = x.Товары
-    ? toArray((x.Товары as { Товар: unknown }).Товар).map(normalizeOrderItem)
-    : [];
-  const reqRequisites = x.ЗначенияРеквизитов
-    ? toArray(
-        (x.ЗначенияРеквизитов as { ЗначениеРеквизита: unknown }).ЗначениеРеквизита
-      ).map((r: unknown) => {
-        const t = r as Record<string, unknown>;
-        return { Наименование: String(t.Наименование ?? ''), Значение: String(t.Значение ?? '') };
-      })
-    : undefined;
+  if (!isXmlRecord(d)) {
+    return {
+      Ид: '',
+      Номер: '',
+      Дата: '',
+      ХозОперация: '',
+      Роль: '',
+      Валюта: '',
+      Курс: 1,
+      Сумма: 0,
+      Контрагенты: { Контрагент: [] },
+      Товары: { Товар: [] },
+    };
+  }
+  const contragents = getArrayFrom(d, 'Контрагенты', 'Контрагент').map(normalizeContragent);
+  const items = getArrayFrom(d, 'Товары', 'Товар').map(normalizeOrderItem);
+  const reqRequisites = getArrayFrom(d, 'ЗначенияРеквизитов', 'ЗначениеРеквизита').map((r) => {
+    if (!isXmlRecord(r)) return { Наименование: '', Значение: '' };
+
+    return { Наименование: String(r.Наименование ?? ''), Значение: String(r.Значение ?? '') };
+  });
+
   return {
-    Ид: String(x.Ид ?? ''),
-    Номер: String(x.Номер ?? ''),
-    Дата: String(x.Дата ?? ''),
-    ХозОперация: String(x.ХозОперация ?? ''),
-    Роль: String(x.Роль ?? ''),
-    Валюта: String(x.Валюта ?? ''),
-    Курс: Number(x.Курс ?? 1),
-    Сумма: Number(x.Сумма ?? 0),
+    Ид: String(d.Ид ?? ''),
+    Номер: String(d.Номер ?? ''),
+    Дата: String(d.Дата ?? ''),
+    ХозОперация: String(d.ХозОперация ?? ''),
+    Роль: String(d.Роль ?? ''),
+    Валюта: String(d.Валюта ?? ''),
+    Курс: Number(d.Курс ?? 1),
+    Сумма: Number(d.Сумма ?? 0),
     Контрагенты: { Контрагент: contragents },
     Товары: { Товар: items },
-    ЗначенияРеквизитов: reqRequisites?.length
-      ? { ЗначениеРеквизита: reqRequisites }
-      : undefined,
-    Время: x.Время != null ? String(x.Время) : undefined,
-    Комментарий: x.Комментарий != null ? String(x.Комментарий) : undefined,
+    ЗначенияРеквизитов: reqRequisites.length > 0 ? { ЗначениеРеквизита: reqRequisites } : undefined,
+    Время: safeStr(d.Время),
+    Комментарий: safeStr(d.Комментарий),
   };
 }
 
 function normalizeContragent(c: unknown): OrderContragent {
-  const x = c as Record<string, unknown>;
-  const addr = x.АдресРегистрации as Record<string, unknown> | undefined;
-  const addressFields = addr?.АдресноеПоле
-    ? toArray(addr.АдресноеПоле).map((f: unknown) => {
-        const t = f as Record<string, unknown>;
-        return { Тип: String(t.Тип ?? ''), Значение: String(t.Значение ?? '') };
-      })
-    : undefined;
-  const contacts = x.Контакты
-    ? toArray((x.Контакты as { Контакт: unknown }).Контакт).map((k: unknown) => {
-        const t = k as Record<string, unknown>;
-        return { Тип: String(t.Тип ?? ''), Значение: String(t.Значение ?? '') };
-      })
-    : undefined;
+  if (!isXmlRecord(c)) {
+    return { Ид: '', Наименование: '', Роль: '' };
+  }
+  const addr = c.АдресРегистрации;
+  const addressFields =
+    isXmlRecord(addr) && addr.АдресноеПоле != null
+      ? toArray(addr.АдресноеПоле).map((f) => {
+          if (!isXmlRecord(f)) return { Тип: '', Значение: '' };
+
+          return { Тип: String(f.Тип ?? ''), Значение: String(f.Значение ?? '') };
+        })
+      : undefined;
+  const contacts = getArrayFrom(c, 'Контакты', 'Контакт').map((k) => {
+    if (!isXmlRecord(k)) return { Тип: '', Значение: '' };
+
+    return { Тип: String(k.Тип ?? ''), Значение: String(k.Значение ?? '') };
+  });
+  const addrPresentation =
+    isXmlRecord(addr) && addr.Представление != null ? String(addr.Представление) : undefined;
+
   return {
-    Ид: String(x.Ид ?? ''),
-    Наименование: String(x.Наименование ?? ''),
-    Роль: String(x.Роль ?? ''),
-    ПолноеНаименование: x.ПолноеНаименование != null ? String(x.ПолноеНаименование) : undefined,
-    Фамилия: x.Фамилия != null ? String(x.Фамилия) : undefined,
-    Имя: x.Имя != null ? String(x.Имя) : undefined,
+    Ид: String(c.Ид ?? ''),
+    Наименование: String(c.Наименование ?? ''),
+    Роль: String(c.Роль ?? ''),
+    ПолноеНаименование: safeStr(c.ПолноеНаименование),
+    Фамилия: safeStr(c.Фамилия),
+    Имя: safeStr(c.Имя),
     АдресРегистрации:
-      addr || addressFields
-        ? { Представление: addr?.Представление as string | undefined, АдресноеПоле: addressFields }
+      addr != null || (addressFields != null && addressFields.length > 0)
+        ? { Представление: addrPresentation, АдресноеПоле: addressFields }
         : undefined,
-    Контакты: contacts?.length ? { Контакт: contacts } : undefined,
-    Представление: x.Представление != null ? String(x.Представление) : undefined,
+    Контакты: contacts.length > 0 ? { Контакт: contacts } : undefined,
+    Представление: safeStr(c.Представление),
   };
 }
 
 function normalizeOrderItem(t: unknown): OrderItem {
-  const x = t as Record<string, unknown>;
-  const reqRequisites = x.ЗначенияРеквизитов
-    ? toArray(
-        (x.ЗначенияРеквизитов as { ЗначениеРеквизита: unknown }).ЗначениеРеквизита
-      ).map((r: unknown) => {
-        const rr = r as Record<string, unknown>;
-        return { Наименование: String(rr.Наименование ?? ''), Значение: String(rr.Значение ?? '') };
-      })
-    : undefined;
+  if (!isXmlRecord(t)) {
+    return {
+      Ид: '',
+      Наименование: '',
+      Количество: 0,
+      ЦенаЗаЕдиницу: 0,
+      Сумма: 0,
+    };
+  }
+  const reqRequisites = getArrayFrom(t, 'ЗначенияРеквизитов', 'ЗначениеРеквизита').map((r) => {
+    if (!isXmlRecord(r)) return { Наименование: '', Значение: '' };
+
+    return { Наименование: String(r.Наименование ?? ''), Значение: String(r.Значение ?? '') };
+  });
+
   return {
-    Ид: String(x.Ид ?? ''),
-    Наименование: String(x.Наименование ?? ''),
-    Количество: Number(x.Количество ?? 0),
-    ЦенаЗаЕдиницу: Number(x.ЦенаЗаЕдиницу ?? 0),
-    Сумма: Number(x.Сумма ?? 0),
-    Единица: x.Единица != null ? String(x.Единица) : undefined,
-    ЗначенияРеквизитов: reqRequisites?.length
-      ? { ЗначениеРеквизита: reqRequisites }
-      : undefined,
+    Ид: String(t.Ид ?? ''),
+    Наименование: String(t.Наименование ?? ''),
+    Количество: Number(t.Количество ?? 0),
+    ЦенаЗаЕдиницу: Number(t.ЦенаЗаЕдиницу ?? 0),
+    Сумма: Number(t.Сумма ?? 0),
+    Единица: safeStr(t.Единица),
+    ЗначенияРеквизитов: reqRequisites.length > 0 ? { ЗначениеРеквизита: reqRequisites } : undefined,
   };
 }

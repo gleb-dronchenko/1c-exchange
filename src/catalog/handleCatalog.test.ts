@@ -1,10 +1,12 @@
-import { handleCatalog } from './handleCatalog.js';
 import archiver from 'archiver';
+
+import { handleCatalog } from './handleCatalog.js';
 
 function mockRes() {
   const headers: Record<string, string> = {};
   let statusCode = 0;
   let body = '';
+
   return {
     setHeader(name: string, value: string) {
       headers[name] = value;
@@ -35,6 +37,7 @@ describe('handleCatalog', () => {
   it('does nothing when type is not catalog', async () => {
     const req = { url: '/?type=sale&mode=checkauth', headers: {} } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('');
   });
@@ -42,6 +45,7 @@ describe('handleCatalog', () => {
   it('checkauth: sends failure when auth returns null', async () => {
     const req = { url: '/?type=catalog&mode=checkauth', headers: {} } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, { ...baseOptions, auth: async () => null });
     expect(res.getBody()).toBe('failure\nAuthentication failed');
   });
@@ -49,6 +53,7 @@ describe('handleCatalog', () => {
   it('checkauth: sends success and cookie when auth succeeds', async () => {
     const req = { url: '/?type=catalog&mode=checkauth', headers: {} } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('success\nc\nv');
   });
@@ -56,6 +61,7 @@ describe('handleCatalog', () => {
   it('init: sends file_limit and zip', async () => {
     const req = { url: '/?type=catalog&mode=init', headers: { cookie: 'c=v' } } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('file_limit=1000\nzip=no');
   });
@@ -67,6 +73,7 @@ describe('handleCatalog', () => {
       [Symbol.asyncIterator]: async function* () {},
     } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('failure\nMissing filename');
   });
@@ -80,10 +87,11 @@ describe('handleCatalog', () => {
       },
     } as any;
     const res = mockRes();
-    let onCatalogFileCalls: [string, Buffer][] = [];
+    const onCatalogFileCalls: [string, Buffer][] = [];
     const onCatalogFile = async (filename: string, content: Buffer) => {
       onCatalogFileCalls.push([filename, content]);
     };
+
     await handleCatalog(req, res, { ...baseOptions, onCatalogFile });
     expect(onCatalogFileCalls).toHaveLength(1);
     expect(onCatalogFileCalls[0][0]).toBe('import.xml');
@@ -100,6 +108,7 @@ describe('handleCatalog', () => {
       },
     } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, {
       ...baseOptions,
       onCatalogFile: async () => {
@@ -121,6 +130,7 @@ describe('handleCatalog', () => {
     const res = mockRes();
     let onCatalogFileCalls = 0;
     let onCatalogParsedCalls = 0;
+
     await handleCatalog(req, res, {
       ...baseOptions,
       onCatalogFile: async () => {
@@ -153,11 +163,7 @@ describe('handleCatalog', () => {
     } as any;
     const res = mockRes();
     const callOrder: string[] = [];
-    const onCatalogParsed = async (
-      filename: string,
-      catalog: unknown,
-      offers: unknown
-    ) => {
+    const onCatalogParsed = async (filename: string, catalog: unknown, offers: unknown) => {
       callOrder.push('onCatalogParsed');
       expect(filename).toBe('import.xml');
       expect(catalog).not.toBeNull();
@@ -168,6 +174,7 @@ describe('handleCatalog', () => {
       expect(filename).toBe('import.xml');
       expect(content.toString()).toContain('КоммерческаяИнформация');
     };
+
     await handleCatalog(req, res, {
       ...baseOptions,
       onCatalogParsed,
@@ -188,13 +195,10 @@ describe('handleCatalog', () => {
     } as any;
     const res = mockRes();
     const received: { filename: string; content: Buffer; mimeType?: string }[] = [];
-    const onCatalogAttachment = async (
-      filename: string,
-      content: Buffer,
-      mimeType?: string
-    ) => {
+    const onCatalogAttachment = async (filename: string, content: Buffer, mimeType?: string) => {
       received.push({ filename, content, mimeType });
     };
+
     await handleCatalog(req, res, {
       ...baseOptions,
       onCatalogAttachment,
@@ -216,6 +220,7 @@ describe('handleCatalog', () => {
       },
     } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('failure\nUnsupported file type');
   });
@@ -230,6 +235,7 @@ describe('handleCatalog', () => {
       },
     } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, { ...baseOptions, file_limit: 150 });
     expect(res.getBody()).toMatch(/^failure\n/);
     expect(res.getBody()).toContain('file_limit');
@@ -238,20 +244,29 @@ describe('handleCatalog', () => {
   it('import: sends failure when filename missing', async () => {
     const req = { url: '/?type=catalog&mode=import', headers: { cookie: 'c=v' } } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('failure\nMissing filename');
   });
 
   it('import: sends success when onImport returns void', async () => {
-    const req = { url: '/?type=catalog&mode=import&filename=import.xml', headers: { cookie: 'c=v' } } as any;
+    const req = {
+      url: '/?type=catalog&mode=import&filename=import.xml',
+      headers: { cookie: 'c=v' },
+    } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, baseOptions);
     expect(res.getBody()).toBe('success');
   });
 
   it('import: sends progress when onImport returns progress', async () => {
-    const req = { url: '/?type=catalog&mode=import&filename=import.xml', headers: { cookie: 'c=v' } } as any;
+    const req = {
+      url: '/?type=catalog&mode=import&filename=import.xml',
+      headers: { cookie: 'c=v' },
+    } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, {
       ...baseOptions,
       onImport: async () => ({ progress: '50%' }),
@@ -268,6 +283,7 @@ describe('handleCatalog', () => {
       },
     } as any;
     const res = mockRes();
+
     await handleCatalog(req, res, { ...baseOptions, zip: true, onCatalogFile: async () => {} });
     expect(res.getBody()).toMatch(/^failure\n/);
   });
@@ -278,6 +294,7 @@ describe('handleCatalog', () => {
     const zipBuffer = await new Promise<Buffer>((resolve, reject) => {
       const chunks: Buffer[] = [];
       const archive = archiver('zip', { zlib: { level: 0 } });
+
       archive.on('data', (chunk: Buffer) => chunks.push(chunk));
       archive.on('error', reject);
       archive.on('end', () => resolve(Buffer.concat(chunks)));
@@ -295,6 +312,7 @@ describe('handleCatalog', () => {
     const res = mockRes();
     const catalogFiles: [string, Buffer][] = [];
     const archiveEntries: [string, Buffer][] = [];
+
     await handleCatalog(req, res, {
       ...baseOptions,
       zip: true,

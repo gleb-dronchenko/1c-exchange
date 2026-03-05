@@ -4,6 +4,7 @@ function mockRes() {
   const chunks: Buffer[] = [];
   const headers: Record<string, string> = {};
   let statusCode = 200;
+
   return {
     setHeader(name: string, value: string) {
       headers[name] = value;
@@ -29,7 +30,8 @@ describe('createExchangeHandler', () => {
 
   const options = {
     auth: async () => ({ cookieName, cookieValue }),
-    cookieAuth: async (req: any) => (req.headers?.cookie ?? '').includes(`${cookieName}=${cookieValue}`),
+    cookieAuth: async (req: any) =>
+      (req.headers?.cookie ?? '').includes(`${cookieName}=${cookieValue}`),
     file_limit: 1000,
     zip: false,
     onCatalogFile: async () => {},
@@ -42,6 +44,7 @@ describe('createExchangeHandler', () => {
     const handler = createExchangeHandler(options);
     const req = { url: '/?type=catalog&mode=checkauth', headers: {}, method: 'GET' } as any;
     const res = mockRes();
+
     await handler(req, res);
     expect(res.getStatusCode()).toBe(200);
     expect(res.getBody()).toBe('success\nxc\nval');
@@ -55,6 +58,7 @@ describe('createExchangeHandler', () => {
       method: 'GET',
     } as any;
     const res = mockRes();
+
     await handler(req, res);
     expect(res.getBody()).toBe('file_limit=1000\nzip=no');
   });
@@ -63,6 +67,7 @@ describe('createExchangeHandler', () => {
     const handler = createExchangeHandler(options);
     const req = { url: '/?type=sale&mode=checkauth', headers: {}, method: 'GET' } as any;
     const res = mockRes();
+
     await handler(req, res);
     expect(res.getBody()).toBe('success\nxc\nval');
   });
@@ -75,6 +80,7 @@ describe('createExchangeHandler', () => {
       method: 'GET',
     } as any;
     const res = mockRes();
+
     await handler(req, res);
     expect(res.getBody()).toContain('КоммерческаяИнформация');
     expect(res.getBody()).toContain('ВерсияСхемы');
@@ -84,6 +90,7 @@ describe('createExchangeHandler', () => {
     const handler = createExchangeHandler(options);
     const req = { url: '/?type=other&mode=checkauth', headers: {}, method: 'GET' } as any;
     const res = mockRes();
+
     await handler(req, res);
     expect(res.getBody()).toMatch(/^failure/);
   });
@@ -95,6 +102,7 @@ describe('createExchangeHandler', () => {
     });
     const req = { url: '/?type=catalog&mode=checkauth', headers: {}, method: 'GET' } as any;
     const res = mockRes();
+
     await handler(req, res);
     expect(res.getBody()).toMatch(/^failure/);
   });

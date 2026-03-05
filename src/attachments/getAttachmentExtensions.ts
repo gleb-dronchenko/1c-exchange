@@ -6,5 +6,6 @@ import { ATTACHMENT_EXTENSIONS } from './ATTACHMENT_EXTENSIONS.js';
  */
 export function getAttachmentExtensions(additional?: string[]): Set<string> {
   if (!additional?.length) return ATTACHMENT_EXTENSIONS;
+
   return new Set([...ATTACHMENT_EXTENSIONS, ...additional.map((e) => e.toLowerCase())]);
 }
